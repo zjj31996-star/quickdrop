@@ -79,6 +79,12 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_tickets_expires ON download_tickets(expires_at);
             """
         )
+        # Re-classify any previously uploaded video/image items stored as generic 'file'
+        rows = conn.execute("SELECT id, filename, mime_type FROM items WHERE kind = 'file'").fetchall()
+        for r in rows:
+            new_kind, new_mime = config.classify_upload(r["filename"] or "", r["mime_type"] or "")
+            if new_kind != "file":
+                conn.execute("UPDATE items SET kind = ?, mime_type = ? WHERE id = ?", (new_kind, new_mime, r["id"]))
 
 
 @contextmanager

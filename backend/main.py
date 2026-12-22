@@ -156,7 +156,7 @@ async def health():
     stats = cleanup.storage_stats()
     return {
         "ok": True,
-        "version": "1.2.0",
+        "version": "1.3.0",
         "no_auth": config.NO_AUTH,
         "used_bytes": stats["used_bytes"],
         "max_bytes": stats["max_bytes"],
@@ -370,11 +370,18 @@ async def revoke_other_devices(device: Dict[str, Any] = Depends(require_device))
 async def get_items(
     after_id: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
+    category: str = Query(default="all"),
     device: Dict[str, Any] = Depends(require_device),
 ):
     items = db.list_items(after_id=after_id, limit=limit)
+    if category == "text":
+        items = [it for it in items if it["kind"] == "text"]
+    elif category == "media":
+        items = [it for it in items if it["kind"] in ("image", "video")]
+    elif category == "file":
+        items = [it for it in items if it["kind"] == "file"]
     for it in items:
-        if it["kind"] == "image":
+        if it["kind"] in ("image", "video"):
             it["preview_ticket"] = db.create_ticket(it["id"])["ticket"]
     return {
         "items": items,
@@ -526,11 +533,11 @@ async def upload_complete(upload_id: str, device: Dict[str, Any] = Depends(requi
     os.replace(part_path, final_path)
     db.delete_upload(upload_id)
 
-    kind = "image" if up["mime_type"] in config.SAFE_IMAGE_MIMES else "file"
+    kind, norm_mime = config.classify_upload(up["filename"], up["mime_type"])
     item = db.create_file_item(
         kind=kind,
         filename=up["filename"],
-        mime_type=up["mime_type"],
+        mime_type=norm_mime,
         size=up["size"],
         file_key=file_key,
         device=device,
@@ -581,7 +588,7 @@ def _serve_file(item: Dict[str, Any], request: Request, inline_preview: bool) ->
     encoded_name = urllib.parse.quote(filename, safe="")
     fallback_name = re.sub(r"[^A-Za-z0-9._-]", "_", filename) or "download.bin"
 
-    if inline_preview and item["mime_type"] in config.SAFE_IMAGE_MIMES:
+    if inline_preview and item["mime_type"] in (config.SAFE_IMAGE_MIMES | config.SAFE_VIDEO_MIMES):
         media_type = item["mime_type"]
         disposition = f"inline; filename=\"{fallback_name}\"; filename*=UTF-8''{encoded_name}"
     else:
@@ -651,7 +658,7 @@ async def preview_file(item_id: int, request: Request, ticket: str = Query(defau
     row = db.get_item_raw(item_id)
     if not row or not row["file_key"]:
         raise HTTPException(status_code=404, detail="文件不存在或已过期")
-    if row["mime_type"] not in config.SAFE_IMAGE_MIMES:
+    if row["mime_type"] not in (config.SAFE_IMAGE_MIMES | config.SAFE_VIDEO_MIMES):
         raise HTTPException(status_code=415, detail="不支持内联预览该文件类型")
     return _serve_file(row, request, inline_preview=True)
 

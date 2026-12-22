@@ -190,6 +190,84 @@ html, body {
 .storage-track { height: 5px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
 .storage-fill { height: 100%; width: 0%; background: var(--primary); border-radius: 999px; transition: width 0.25s; }
 
+/* Output Category Filter Bar */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  flex-shrink: 0;
+  scrollbar-width: none;
+}
+.filter-bar::-webkit-scrollbar { display: none; }
+.filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.filter-tab:hover { color: var(--text); border-color: var(--primary); }
+.filter-tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.filter-tab.active .tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+/* Kind tags on cards */
+.kind-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 6px;
+}
+.kind-text { background: rgba(79, 70, 229, 0.12); color: var(--primary); }
+.kind-media { background: rgba(16, 185, 129, 0.14); color: var(--success); }
+.kind-file { background: rgba(245, 158, 11, 0.15); color: var(--warn); }
+
+.item-video-wrap {
+  margin-bottom: 10px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+  max-width: 380px;
+}
+.item-video-wrap video {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+}
+
 /* Upload Queue */
 .upload-queue {
   padding: 8px 16px;
@@ -353,34 +431,66 @@ html, body {
 .item-ttl { font-size: 11px; color: var(--text-muted); }
 .item-actions { display: flex; gap: 6px; }
 
-/* Composer */
+/* Composer & Input Mode Tabs */
 .composer-wrap {
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--border);
   flex-shrink: 0;
+}
+.input-mode-bar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.input-mode-tab {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.input-mode-tab:hover { color: var(--text); }
+.input-mode-tab.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
 }
 .composer {
   display: flex;
   align-items: flex-end;
   gap: 8px;
 }
-.composer-actions { display: flex; gap: 6px; flex-shrink: 0; }
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 42px;
-  padding: 0 11px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+.composer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.icon-btn:hover { background: var(--surface-2); }
+.picker-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.picker-btn {
+  flex: 1;
+  min-width: 120px;
+  height: 42px;
+  font-size: 14px;
+}
+.btn-media-video {
+  background: #0ea5e9;
+  color: #fff;
+}
+.btn-media-video:hover { background: #0284c7; }
+.picker-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
 #text-input {
   flex: 1;
   min-height: 42px;
@@ -582,9 +692,9 @@ html, body {
 
 @media (max-width: 640px) {
   .topbar { padding: 8px 12px; }
+  .filter-bar { padding: 7px 12px; gap: 6px; }
   .storage-box { display: none; }
-  .btn-label { display: none; }
-  .icon-btn { padding: 0 10px; }
+  .desktop-only { display: none !important; }
   .item-card { max-width: 94%; min-width: 0; width: auto; }
   .feed { padding: 12px; }
 }

@@ -19,6 +19,8 @@
     },
     items: new Map(),
     maxItemId: 0,
+    activeFilter: 'all',     // all | text | media | file
+    inputMode: 'text',       // text | media | file
     online: [],
     ws: null,
     wsPingTimer: null,
@@ -428,8 +430,89 @@
     }
   }
 
+  function itemCategory(item) {
+    if (!item) return 'file';
+    if (item.kind === 'text') return 'text';
+    if (item.kind === 'image' || item.kind === 'video') return 'media';
+    return 'file';
+  }
+
+  function fileIconFor(filename) {
+    const ext = (filename || '').split('.').pop().toLowerCase();
+    if (['pdf'].includes(ext)) return '📕';
+    if (['doc', 'docx', 'txt', 'md', 'rtf'].includes(ext)) return '📝';
+    if (['xls', 'xlsx', 'csv'].includes(ext)) return '📊';
+    if (['ppt', 'pptx'].includes(ext)) return '📽️';
+    if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return '📦';
+    if (['apk'].includes(ext)) return '🤖';
+    if (['mp3', 'wav', 'flac', 'm4a', 'ogg'].includes(ext)) return '🎵';
+    return '📄';
+  }
+
+  function updateCategoryCounts() {
+    let cAll = 0, cText = 0, cMedia = 0, cFile = 0;
+    for (const it of state.items.values()) {
+      cAll++;
+      const cat = itemCategory(it);
+      if (cat === 'text') cText++;
+      else if (cat === 'media') cMedia++;
+      else cFile++;
+    }
+    $('count-all').textContent = String(cAll);
+    $('count-text').textContent = String(cText);
+    $('count-media').textContent = String(cMedia);
+    $('count-file').textContent = String(cFile);
+  }
+
+  function applyFilter() {
+    let visible = 0;
+    for (const [id, it] of state.items.entries()) {
+      const card = $('feed-list').querySelector(`[data-item-id="${id}"]`);
+      if (!card) continue;
+      const show = state.activeFilter === 'all' || itemCategory(it) === state.activeFilter;
+      card.classList.toggle('hidden', !show);
+      if (show) visible++;
+    }
+    const emptyEl = $('empty-state');
+    emptyEl.classList.toggle('hidden', visible > 0);
+    if (visible === 0) {
+      const labels = {
+        all: ['随时跨网互传', '支持按 文字 / 图片视频 / 文件 分类发送与查看；电脑端支持拖拽或 Ctrl+V 粘贴截图'],
+        text: ['暂无文字记录', '在下方切到「📝 发文字」输入文本或链接发送'],
+        media: ['暂无图片或视频', '在下方切到「🖼️ 发图片/视频」选择相册内容，或直接 Ctrl+V 粘贴截图'],
+        file: ['暂无文件记录', '在下方切到「📁 发文件」选择文档/压缩包/APK，或直接拖进窗口'],
+      };
+      const [title, desc] = labels[state.activeFilter] || labels.all;
+      $('empty-title').textContent = title;
+      $('empty-desc').textContent = desc;
+    }
+  }
+
+  function setFilter(filter) {
+    state.activeFilter = filter;
+    document.querySelectorAll('.filter-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.filter === filter);
+    });
+    applyFilter();
+    scrollToBottom();
+  }
+
+  function setInputMode(mode) {
+    state.inputMode = mode;
+    document.querySelectorAll('.input-mode-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.inputMode === mode);
+    });
+    $('input-panel-text').classList.toggle('hidden', mode !== 'text');
+    $('input-panel-media').classList.toggle('hidden', mode !== 'media');
+    $('input-panel-file').classList.toggle('hidden', mode !== 'file');
+    if (mode === 'text') {
+      $('text-input').focus();
+    }
+  }
+
   function toggleEmptyState() {
-    $('empty-state').classList.toggle('hidden', state.items.size > 0);
+    updateCategoryCounts();
+    applyFilter();
   }
 
   function scrollToBottom() {
@@ -495,6 +578,11 @@
     const sender = document.createElement('span');
     sender.className = 'item-sender';
     sender.textContent = `${roleIcon(item.sender_role)} ${item.sender_name}${isMine ? ' (本机)' : ''}`;
+    const kindTag = document.createElement('span');
+    const cat = itemCategory(item);
+    kindTag.className = `kind-tag kind-${cat}`;
+    kindTag.textContent = item.kind === 'text' ? '文字' : item.kind === 'image' ? '图片' : item.kind === 'video' ? '视频' : '文件';
+    sender.appendChild(kindTag);
     const meta = document.createElement('span');
     const statusSpan = document.createElement('span');
     statusSpan.className = item.status === 'delivered' ? 'item-status-delivered' : '';
@@ -536,12 +624,38 @@
       fname.style.marginBottom = '8px';
       fname.textContent = `${item.filename} · ${fmtBytes(item.size)}`;
       card.appendChild(fname);
+    } else if (item.kind === 'video') {
+      const wrap = document.createElement('div');
+      wrap.className = 'item-video-wrap';
+      const vid = document.createElement('video');
+      vid.controls = true;
+      vid.playsInline = true;
+      vid.preload = 'metadata';
+      const loadVid = async (ticket) => {
+        const tk = ticket || await fetchTicket(item.id);
+        vid.src = apiUrl(`api/files/${item.id}/preview?ticket=${encodeURIComponent(tk)}`);
+      };
+      loadVid(item.preview_ticket).catch(() => {});
+      vid.onerror = () => {
+        if (!vid.dataset.retried) {
+          vid.dataset.retried = '1';
+          loadVid(null).catch(() => {});
+        }
+      };
+      wrap.appendChild(vid);
+      card.appendChild(wrap);
+
+      const fname = document.createElement('div');
+      fname.className = 'file-size';
+      fname.style.marginBottom = '8px';
+      fname.textContent = `🎬 ${item.filename} · ${fmtBytes(item.size)}`;
+      card.appendChild(fname);
     } else {
       const fbox = document.createElement('div');
       fbox.className = 'item-file-box';
       const badge = document.createElement('div');
       badge.className = 'file-badge';
-      badge.textContent = '📄';
+      badge.textContent = fileIconFor(item.filename);
       const finfo = document.createElement('div');
       finfo.className = 'file-info';
       const fn = document.createElement('div');
@@ -655,6 +769,9 @@
       const data = await apiFetch('api/items/text', { method: 'POST', json: { content } });
       textInput.value = '';
       autoResizeInput();
+      if (state.activeFilter !== 'all' && state.activeFilter !== 'text') {
+        setFilter('text');
+      }
       if (data.item) upsertItem(data.item, true);
       scrollToBottom();
     } catch (err) {
@@ -834,7 +951,13 @@
       });
       state.uploads.delete(localId);
       renderUploadQueue();
-      if (done.item) upsertItem(done.item, true);
+      if (done.item) {
+        const cat = itemCategory(done.item);
+        if (state.activeFilter !== 'all' && state.activeFilter !== cat) {
+          setFilter(cat);
+        }
+        upsertItem(done.item, true);
+      }
       if (done.storage) updateStorage(done.storage);
       scrollToBottom();
       toast(`已发送：${entry.filename}`);
@@ -849,10 +972,28 @@
     }
   }
 
+  // ---- Category Filter Tabs & Input Mode Switcher ----
+  document.querySelectorAll('.filter-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setFilter(btn.dataset.filter));
+  });
+  document.querySelectorAll('.input-mode-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setInputMode(btn.dataset.inputMode));
+  });
+
   // ---- File Pickers, Drag-Drop & Global Ctrl+V ----
   $('btn-pick-image').addEventListener('click', () => $('input-image').click());
+  $('btn-pick-video').addEventListener('click', () => $('input-video').click());
+  $('btn-pick-media').addEventListener('click', () => $('input-media').click());
   $('btn-pick-file').addEventListener('click', () => $('input-file').click());
   $('input-image').addEventListener('change', (e) => {
+    enqueueFiles(e.target.files);
+    e.target.value = '';
+  });
+  $('input-video').addEventListener('change', (e) => {
+    enqueueFiles(e.target.files);
+    e.target.value = '';
+  });
+  $('input-media').addEventListener('change', (e) => {
     enqueueFiles(e.target.files);
     e.target.value = '';
   });
@@ -914,6 +1055,7 @@
     const text = cd.getData('text/plain');
     if (text) {
       e.preventDefault();
+      setInputMode('text');
       textInput.value = textInput.value ? `${textInput.value}\n${text}` : text;
       autoResizeInput();
       textInput.focus();

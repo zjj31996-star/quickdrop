@@ -40,6 +40,50 @@ SAFE_IMAGE_MIMES = {
     "image/avif",
 }
 
+SAFE_VIDEO_MIMES = {
+    "video/mp4",
+    "video/webm",
+    "video/quicktime",
+    "video/x-matroska",
+    "video/3gpp",
+    "video/ogg",
+    "video/x-m4v",
+}
+
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"}
+VIDEO_EXTS = {".mp4", ".webm", ".mov", ".mkv", ".3gp", ".ogv", ".m4v"}
+
+
+def classify_upload(filename: str, mime_type: str) -> tuple[str, str]:
+    ext = Path(filename or "").suffix.lower()
+    m = (mime_type or "").strip().lower()
+    if m in SAFE_IMAGE_MIMES:
+        return "image", m
+    if m in SAFE_VIDEO_MIMES:
+        return "video", m
+    if ext in IMAGE_EXTS:
+        ext_map = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".gif": "image/gif",
+            ".webp": "image/webp",
+            ".avif": "image/avif",
+        }
+        return "image", ext_map[ext]
+    if ext in VIDEO_EXTS:
+        ext_map = {
+            ".mp4": "video/mp4",
+            ".webm": "video/webm",
+            ".mov": "video/quicktime",
+            ".mkv": "video/x-matroska",
+            ".3gp": "video/3gpp",
+            ".ogv": "video/ogg",
+            ".m4v": "video/x-m4v",
+        }
+        return "video", ext_map[ext]
+    return "file", m or "application/octet-stream"
+
 
 def ensure_dirs() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)

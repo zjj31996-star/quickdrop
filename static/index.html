@@ -8,7 +8,7 @@
   <title>QuickDrop 跨网互传</title>
   <link rel="icon" type="image/svg+xml" href="./static/icon.svg" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./static/style.css?v=3" />
+  <link rel="stylesheet" href="./static/style.css?v=4" />
 </head>
 <body>
   <!-- Pairing Screen -->
@@ -73,6 +73,22 @@
       </div>
     </header>
 
+    <!-- Output Category Filter Bar -->
+    <nav id="filter-bar" class="filter-bar" aria-label="输出分类筛选">
+      <button class="filter-tab active" data-filter="all" type="button">
+        全部 <span class="tab-count" id="count-all">0</span>
+      </button>
+      <button class="filter-tab" data-filter="text" type="button">
+        📝 文字 <span class="tab-count" id="count-text">0</span>
+      </button>
+      <button class="filter-tab" data-filter="media" type="button">
+        🖼️ 图片视频 <span class="tab-count" id="count-media">0</span>
+      </button>
+      <button class="filter-tab" data-filter="file" type="button">
+        📁 文件 <span class="tab-count" id="count-file">0</span>
+      </button>
+    </nav>
+
     <!-- Active Uploads Queue -->
     <section id="upload-queue" class="upload-queue hidden"></section>
 
@@ -80,29 +96,49 @@
     <main id="feed" class="feed">
       <div id="empty-state" class="empty-state">
         <div class="empty-icon">⇅</div>
-        <h3>随时跨网互传</h3>
-        <p>电脑端支持 <strong>拖拽文件</strong> 与 <strong>Ctrl+V 直接粘贴文字/截图</strong><br/>手机端点击下方按钮发送相册图片或本地文件</p>
-        <p class="empty-sub">单文件上限 200 MB（4 MB 分片续传）· 服务器暂存 24 小时自动清理</p>
+        <h3 id="empty-title">随时跨网互传</h3>
+        <p id="empty-desc">支持按 <strong>文字 / 图片视频 / 文件</strong> 分类发送与查看<br/>电脑端可随时拖拽文件或 <strong>Ctrl+V</strong> 直接粘贴文字/截图</p>
+        <p class="empty-sub">单文件上限 200 MB（分片续传）· 服务器暂存 24 小时自动清理</p>
       </div>
       <div id="feed-list" class="feed-list"></div>
     </main>
 
-    <!-- Bottom Composer -->
+    <!-- Bottom Categorized Input Composer -->
     <footer class="composer-wrap">
-      <div class="composer">
-        <div class="composer-actions">
-          <button id="btn-pick-image" class="icon-btn" type="button" title="选择图片 / 相册">
-            <span>🖼️</span><span class="btn-label">图片</span>
-          </button>
-          <button id="btn-pick-file" class="icon-btn" type="button" title="选择任意文件（≤200 MB）">
-            <span>📎</span><span class="btn-label">文件</span>
-          </button>
-          <input id="input-image" type="file" accept="image/*" multiple hidden />
-          <input id="input-file" type="file" multiple hidden />
-        </div>
-        <textarea id="text-input" rows="1" placeholder="输入文字或链接（PC 端 Enter 发送 / Shift+Enter 换行，支持全局 Ctrl+V 粘贴截图）"></textarea>
+      <div class="input-mode-bar" role="tablist" aria-label="输入分类">
+        <button class="input-mode-tab active" data-input-mode="text" type="button">📝 发文字</button>
+        <button class="input-mode-tab" data-input-mode="media" type="button">🖼️ 发图片/视频</button>
+        <button class="input-mode-tab" data-input-mode="file" type="button">📁 发文件</button>
+      </div>
+
+      <!-- Mode 1: Text Input -->
+      <div id="input-panel-text" class="composer">
+        <textarea id="text-input" rows="1" placeholder="输入文字或链接（PC 端 Enter 发送 / Shift+Enter 换行，全局 Ctrl+V 粘贴截图）"></textarea>
         <button id="btn-send" class="btn btn-primary send-btn" type="button">发送</button>
       </div>
+
+      <!-- Mode 2: Image & Video Input -->
+      <div id="input-panel-media" class="composer-panel hidden">
+        <div class="picker-row">
+          <button id="btn-pick-image" class="btn btn-primary picker-btn" type="button">🖼️ 选择图片</button>
+          <button id="btn-pick-video" class="btn btn-primary picker-btn btn-media-video" type="button">🎬 选择视频</button>
+          <button id="btn-pick-media" class="btn btn-ghost picker-btn desktop-only" type="button">➕ 图片/视频混合多选</button>
+        </div>
+        <div class="picker-hint">支持相册多选、视频在线预览、全屏拖拽或直接 Ctrl+V 粘贴截图（单文件 ≤ 200 MB）</div>
+      </div>
+
+      <!-- Mode 3: General File Input -->
+      <div id="input-panel-file" class="composer-panel hidden">
+        <div class="picker-row">
+          <button id="btn-pick-file" class="btn btn-primary picker-btn" type="button">📁 选择本地文件（支持多选）</button>
+        </div>
+        <div class="picker-hint">支持 PDF / Word / PPT / ZIP / APK 等任意文件，4 MB 分片弱网自动重试（单文件 ≤ 200 MB）</div>
+      </div>
+
+      <input id="input-image" type="file" accept="image/*" multiple hidden />
+      <input id="input-video" type="file" accept="video/*" multiple hidden />
+      <input id="input-media" type="file" accept="image/*,video/*" multiple hidden />
+      <input id="input-file" type="file" multiple hidden />
     </footer>
   </div>
 
@@ -186,6 +222,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="./static/app.js?v=3"></script>
+  <script src="./static/app.js?v=4"></script>
 </body>
 </html>
