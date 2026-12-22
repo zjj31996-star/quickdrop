@@ -278,11 +278,12 @@
     state.online = onlineList || [];
     const peers = state.online.filter((d) => !state.device || d.id !== state.device.id);
     const el = $('peer-status');
+    const ttlH = (state.limits && state.limits.ttl_hours) || 72;
     if (peers.length > 0) {
       const names = peers.map((p) => `${roleIcon(p.role)} ${p.name}`).join('、');
-      el.textContent = `🟢 对端在线：${names}`;
+      el.textContent = `🟢 对端在线（实时秒传）：${names}`;
     } else {
-      el.textContent = '⚪ 暂无其他设备在线（发送内容将暂存服务器 24h）';
+      el.textContent = `☁️ 单设备可随时发送：已存服务器 ${ttlH}h，其他端延后上线自动接收`;
     }
   }
 
@@ -329,7 +330,7 @@
         setConnBadge('ok', '实时已连');
         updatePresence(msg.online);
         startPing();
-        syncItems(false);
+        syncItems(true);
       } else if (msg.type === 'presence') {
         updatePresence(msg.online);
       } else if (msg.type === 'item_created' && msg.item) {
@@ -392,7 +393,7 @@
         state.wsBackoff = 1000;
         connectWs();
       } else {
-        syncItems(false);
+        syncItems(true);
       }
     }
   });
@@ -408,23 +409,27 @@
   }
 
   // ---- Items Sync & Rendering ----
-  async function syncItems(fullReset) {
+  async function syncItems(fullDiff) {
     try {
-      const afterId = fullReset ? 0 : state.maxItemId;
+      const afterId = fullDiff ? 0 : state.maxItemId;
       const data = await apiFetch(`api/items?after_id=${afterId}&limit=100`);
-      if (fullReset) {
-        state.items.clear();
-        state.maxItemId = 0;
-        $('feed-list').innerHTML = '';
+      const fetched = data.items || [];
+      if (fullDiff) {
+        const fetchedIds = new Set(fetched.map((it) => it.id));
+        for (const existingId of Array.from(state.items.keys())) {
+          if (!fetchedIds.has(existingId)) {
+            removeItemDom(existingId);
+          }
+        }
       }
-      for (const it of data.items || []) {
+      for (const it of fetched) {
         upsertItem(it, false);
         maybeAck(it);
       }
       updatePresence(data.online);
       updateStorage(data.storage);
       toggleEmptyState();
-      if (fullReset) scrollToBottom();
+      if (fullDiff && state.items.size > 0 && isNearBottom()) scrollToBottom();
     } catch (err) {
       console.warn('syncItems failed:', err);
     }
@@ -585,8 +590,8 @@
     sender.appendChild(kindTag);
     const meta = document.createElement('span');
     const statusSpan = document.createElement('span');
-    statusSpan.className = item.status === 'delivered' ? 'item-status-delivered' : '';
-    statusSpan.textContent = item.status === 'delivered' ? ' · ✓ 已送达' : ' · 已暂存';
+    statusSpan.className = `item-status-badge${item.status === 'delivered' ? ' item-status-delivered' : ''}`;
+    statusSpan.textContent = item.status === 'delivered' ? ' · ✓ 对端已收到' : ' · ☁️ 已存云端（待接收）';
     meta.appendChild(document.createTextNode(fmtTime(item.created_at)));
     meta.appendChild(statusSpan);
     head.appendChild(sender);
@@ -735,11 +740,22 @@
 
     const list = $('feed-list');
     const existing = list.querySelector(`[data-item-id="${item.id}"]`);
-    const card = buildItemCard(item);
-    if (existing) {
-      existing.replaceWith(card);
+    if (existing && prev && prev.kind === item.kind && prev.content === item.content && prev.filename === item.filename) {
+      // Update delivery status & TTL in-place without flickering loaded images/videos
+      const stEl = existing.querySelector('.item-status-badge');
+      if (stEl) {
+        stEl.className = `item-status-badge${item.status === 'delivered' ? ' item-status-delivered' : ''}`;
+        stEl.textContent = item.status === 'delivered' ? ' · ✓ 对端已收到' : ' · ☁️ 已存云端（待接收）';
+      }
+      const ttlEl = existing.querySelector('.item-ttl');
+      if (ttlEl) ttlEl.textContent = fmtTtl(item.expires_at);
     } else {
-      list.appendChild(card);
+      const card = buildItemCard(item);
+      if (existing) {
+        existing.replaceWith(card);
+      } else {
+        list.appendChild(card);
+      }
     }
     toggleEmptyState();
     if (shouldScroll && near) scrollToBottom();

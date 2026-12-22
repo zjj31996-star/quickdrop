@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quickdrop-shell-v4';
+const CACHE_NAME = 'quickdrop-shell-v5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

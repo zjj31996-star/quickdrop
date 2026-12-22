@@ -27,7 +27,7 @@ MAX_STORAGE_BYTES = int(os.environ.get("QD_MAX_STORAGE_BYTES", str(2 * 1024 * 10
 MIN_FREE_DISK_BYTES = int(os.environ.get("QD_MIN_FREE_DISK_BYTES", str(3 * 1024 * 1024 * 1024)))  # 3 GB
 
 # Retention
-ITEM_TTL_HOURS = int(os.environ.get("QD_ITEM_TTL_HOURS", "24"))
+ITEM_TTL_HOURS = int(os.environ.get("QD_ITEM_TTL_HOURS", "72"))
 UPLOAD_TTL_HOURS = int(os.environ.get("QD_UPLOAD_TTL_HOURS", "2"))
 CLEANUP_INTERVAL_SEC = int(os.environ.get("QD_CLEANUP_INTERVAL_SEC", "600"))  # 10 min
 

@@ -156,8 +156,9 @@ async def health():
     stats = cleanup.storage_stats()
     return {
         "ok": True,
-        "version": "1.3.0",
+        "version": "1.3.1",
         "no_auth": config.NO_AUTH,
+        "ttl_hours": config.ITEM_TTL_HOURS,
         "used_bytes": stats["used_bytes"],
         "max_bytes": stats["max_bytes"],
     }
