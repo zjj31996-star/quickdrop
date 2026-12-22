@@ -29,8 +29,8 @@ jobs:
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           echo "SDK=$SDK"
-          BT_DIR=$(ls -d "$SDK"/build-tools/34.* "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
-          PL_JAR=$(ls "$SDK"/platforms/android-34/android.jar "$SDK"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -n 1)
+          BT_DIR=$(ls -d "$SDK"/build-tools/34.* "$SDK"/build-tools/35.* "$SDK"/build-tools/36.* "$SDK"/build-tools/* 2>/dev/null | grep -v rc | sort -V | tail -n 1)
+          PL_JAR=$(ls "$SDK"/platforms/android-34/android.jar "$SDK"/platforms/android-35/android.jar "$SDK"/platforms/android-36/android.jar "$SDK"/platforms/android-*/android.jar 2>/dev/null | grep -v beta | sort -V | tail -n 1)
           echo "BT_DIR=$BT_DIR" >> "$GITHUB_OUTPUT"
           echo "PL_JAR=$PL_JAR" >> "$GITHUB_OUTPUT"
           echo "Using build-tools: $BT_DIR"
@@ -127,7 +127,7 @@ jobs:
           KS_PASS="${KEYSTORE_PASS:-quickdrop2026}"
           KS_ALIAS="${KEY_ALIAS:-quickdrop}"
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$KS_PATH"
+            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$KS_PATH"
           else
             echo "WARNING: Using ephemeral signing key (set QUICKDROP_KEYSTORE_B64 for consistent hot-update signing)"
             keytool -genkeypair -v -keystore "$KS_PATH" -storetype PKCS12 -storepass "$KS_PASS" \
