@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>QuickDrop 跨网互传</title>
+  <link rel="icon" type="image/svg+xml" href="./static/icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./static/style.css?v=3" />
+</head>
+<body>
+  <!-- Pairing Screen -->
+  <div id="pair-screen" class="pair-screen hidden">
+    <div class="pair-card">
+      <div class="pair-logo">
+        <img src="./static/icon.svg" alt="QuickDrop" width="52" height="52" />
+        <div>
+          <h1>QuickDrop</h1>
+          <p>跨网络实时文字 · 截图 · 大文件互传</p>
+        </div>
+      </div>
+
+      <form id="pair-form" class="pair-form">
+        <label class="field">
+          <span>配对口令 / 6位一次性配对码</span>
+          <input id="pair-credential" type="password" autocomplete="off" placeholder="输入主口令或手机扫码获取的 6 位码" required />
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>当前设备名称</span>
+            <input id="pair-device-name" type="text" maxlength="48" placeholder="如：实验室电脑 / 我的安卓手机" required />
+          </label>
+          <label class="field field-role">
+            <span>设备类型</span>
+            <select id="pair-device-role">
+              <option value="pc">电脑</option>
+              <option value="android">Android</option>
+              <option value="ios">iOS</option>
+              <option value="other">其他</option>
+            </select>
+          </label>
+        </div>
+        <div id="pair-error" class="form-error hidden"></div>
+        <button id="pair-submit" type="submit" class="btn btn-primary btn-block">配对并连接</button>
+      </form>
+      <p class="pair-hint">配对成功后凭证仅保存在本机浏览器，开页即连，可随时在设备管理中一键吊销。</p>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <img src="./static/icon.svg" alt="" class="brand-icon" />
+        <div class="brand-meta">
+          <div class="brand-title-row">
+            <span class="brand-name">QuickDrop</span>
+            <span id="conn-badge" class="pill pill-warn">连接中</span>
+          </div>
+          <div id="peer-status" class="peer-status">正在检测对端在线状态…</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="storage-box" title="服务器临时存储配额（24小时自动清理）">
+          <div class="storage-label" id="storage-text">0 MB / 2 GB</div>
+          <div class="storage-track"><div class="storage-fill" id="storage-fill"></div></div>
+        </div>
+        <button id="btn-qr" class="btn btn-ghost btn-sm" title="手机扫码直接打开">手机扫码</button>
+        <button id="btn-devices" class="btn btn-ghost btn-sm" title="查看在线与已连接设备">设备</button>
+        <button id="btn-clear" class="btn btn-ghost btn-sm btn-danger-text" title="清空全部记录与服务器临时文件">清空</button>
+      </div>
+    </header>
+
+    <!-- Active Uploads Queue -->
+    <section id="upload-queue" class="upload-queue hidden"></section>
+
+    <!-- Main Transfer Feed -->
+    <main id="feed" class="feed">
+      <div id="empty-state" class="empty-state">
+        <div class="empty-icon">⇅</div>
+        <h3>随时跨网互传</h3>
+        <p>电脑端支持 <strong>拖拽文件</strong> 与 <strong>Ctrl+V 直接粘贴文字/截图</strong><br/>手机端点击下方按钮发送相册图片或本地文件</p>
+        <p class="empty-sub">单文件上限 200 MB（4 MB 分片续传）· 服务器暂存 24 小时自动清理</p>
+      </div>
+      <div id="feed-list" class="feed-list"></div>
+    </main>
+
+    <!-- Bottom Composer -->
+    <footer class="composer-wrap">
+      <div class="composer">
+        <div class="composer-actions">
+          <button id="btn-pick-image" class="icon-btn" type="button" title="选择图片 / 相册">
+            <span>🖼️</span><span class="btn-label">图片</span>
+          </button>
+          <button id="btn-pick-file" class="icon-btn" type="button" title="选择任意文件（≤200 MB）">
+            <span>📎</span><span class="btn-label">文件</span>
+          </button>
+          <input id="input-image" type="file" accept="image/*" multiple hidden />
+          <input id="input-file" type="file" multiple hidden />
+        </div>
+        <textarea id="text-input" rows="1" placeholder="输入文字或链接（PC 端 Enter 发送 / Shift+Enter 换行，支持全局 Ctrl+V 粘贴截图）"></textarea>
+        <button id="btn-send" class="btn btn-primary send-btn" type="button">发送</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Drag & Drop Overlay -->
+  <div id="drop-overlay" class="drop-overlay hidden">
+    <div class="drop-box">
+      <div class="drop-icon">📥</div>
+      <div class="drop-title">松手即开始分片上传</div>
+      <div class="drop-sub">支持同时拖入多个文件或图片，单文件最大 200 MB</div>
+    </div>
+  </div>
+
+  <!-- Paste Preview Modal -->
+  <div id="paste-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>发送剪贴板内容</h3>
+        <button class="modal-close" data-close="paste-modal" type="button">✕</button>
+      </div>
+      <div id="paste-preview-body" class="paste-preview-body"></div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close="paste-modal" type="button">取消 (Esc)</button>
+        <button id="btn-paste-confirm" class="btn btn-primary" type="button">立即发送 (Enter)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Modal -->
+  <div id="qr-modal" class="modal hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 id="qr-modal-title">手机扫码直接打开</h3>
+        <button class="modal-close" data-close="qr-modal" type="button">✕</button>
+      </div>
+      <div class="qr-body">
+        <div id="qr-img-wrap" class="qr-img-wrap">加载中…</div>
+        <div id="qr-code-box" class="qr-code-display hidden">
+          <span>一次性 6 位配对码</span>
+          <strong id="qr-code-text">------</strong>
+        </div>
+        <div id="qr-countdown" class="qr-countdown">手机微信/相机扫码即可直接进入互传，无需输入密码</div>
+        <div class="qr-actions">
+          <button id="btn-copy-pair-url" class="btn btn-primary btn-sm" type="button">复制链接</button>
+          <a id="btn-download-apk" class="btn btn-ghost btn-sm hidden" href="./api/app/download">下载安卓 APK</a>
+          <button id="btn-refresh-qr" class="btn btn-ghost btn-sm hidden" type="button">刷新配对码</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Devices Modal -->
+  <div id="devices-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>已配对设备</h3>
+        <button class="modal-close" data-close="devices-modal" type="button">✕</button>
+      </div>
+      <div id="devices-list" class="devices-list"></div>
+      <div class="modal-foot modal-foot-between">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btn-app-update" class="btn btn-primary btn-sm hidden" type="button">检查热更新</button>
+          <button id="btn-logout-self" class="btn btn-ghost btn-sm btn-danger-text" type="button">重置本机身份</button>
+        </div>
+        <button id="btn-revoke-others" class="btn btn-danger btn-sm" type="button">踢掉其他设备</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div id="lightbox" class="lightbox hidden">
+    <div class="lightbox-bar">
+      <span id="lightbox-caption"></span>
+      <div class="lightbox-actions">
+        <button id="btn-lightbox-download" class="btn btn-primary btn-sm" type="button">下载原图</button>
+        <button id="btn-lightbox-close" class="btn btn-ghost btn-sm" type="button">关闭</button>
+      </div>
+    </div>
+    <img id="lightbox-img" alt="preview" />
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="./static/app.js?v=3"></script>
+</body>
+</html>

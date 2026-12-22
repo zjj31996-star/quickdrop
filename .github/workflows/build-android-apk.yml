@@ -1,0 +1,177 @@
+name: Build Android APK (QuickDrop)
+
+on:
+  push:
+    branches: ["main", "master"]
+    paths:
+      - "android-app/**"
+      - ".github/workflows/build-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Locate Android SDK build tools & platform
+        id: sdk
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "SDK=$SDK"
+          BT_DIR=$(ls -d "$SDK"/build-tools/34.* "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
+          PL_JAR=$(ls "$SDK"/platforms/android-34/android.jar "$SDK"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -n 1)
+          echo "BT_DIR=$BT_DIR" >> "$GITHUB_OUTPUT"
+          echo "PL_JAR=$PL_JAR" >> "$GITHUB_OUTPUT"
+          echo "Using build-tools: $BT_DIR"
+          echo "Using platform jar: $PL_JAR"
+          test -x "$BT_DIR/aapt2"
+          test -f "$PL_JAR"
+
+      - name: Load version & inject server URL
+        id: ver
+        env:
+          SECRET_URL: ${{ secrets.QUICKDROP_SERVER_URL }}
+        run: |
+          python3 - << 'PYEOF'
+          import os, pathlib, re
+
+          props = {}
+          for line in pathlib.Path("android-app/version.properties").read_text(encoding="utf-8").splitlines():
+              line = line.strip()
+              if not line or line.startswith("#") or "=" not in line:
+                  continue
+              k, v = line.split("=", 1)
+              props[k.strip()] = v.strip()
+
+          vc = props["VERSION_CODE"]
+          vn = props["VERSION_NAME"]
+          notes = props.get("RELEASE_NOTES", "")
+          url = os.environ.get("SECRET_URL", "").strip()
+          if not url:
+              raise SystemExit("ERROR: GitHub Actions secret QUICKDROP_SERVER_URL is not set!")
+          if not url.endswith("/"):
+              url += "/"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"VERSION_CODE={vc}\n")
+              f.write(f"VERSION_NAME={vn}\n")
+              f.write(f"RELEASE_NOTES={notes}\n")
+
+          mf = pathlib.Path("android-app/AndroidManifest.xml")
+          mtxt = mf.read_text(encoding="utf-8")
+          mtxt = re.sub(r'android:versionCode="[0-9]+"', f'android:versionCode="{vc}"', mtxt)
+          mtxt = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{vn}"', mtxt)
+          mf.write_text(mtxt, encoding="utf-8")
+
+          cf = pathlib.Path("android-app/src/xyz/yuchenhub/quickdrop/Config.java")
+          ctxt = cf.read_text(encoding="utf-8")
+          ctxt = ctxt.replace("__QUICKDROP_SERVER_URL__", url)
+          ctxt = re.sub(r'VERSION_CODE = [0-9]+;', f'VERSION_CODE = {vc};', ctxt)
+          ctxt = re.sub(r'VERSION_NAME = "[^"]+";', f'VERSION_NAME = "{vn}";', ctxt)
+          cf.write_text(ctxt, encoding="utf-8")
+          print(f"Prepared build v{vn} (code={vc})")
+          PYEOF
+
+      - name: Compile resources, Java, DEX, align & sign APK
+        env:
+          BT_DIR: ${{ steps.sdk.outputs.BT_DIR }}
+          PL_JAR: ${{ steps.sdk.outputs.PL_JAR }}
+          KEYSTORE_B64: ${{ secrets.QUICKDROP_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.QUICKDROP_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.QUICKDROP_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          OUT="build_out"
+          rm -rf "$OUT"
+          mkdir -p "$OUT/res_flat" "$OUT/gen" "$OUT/classes" "$OUT/dex"
+
+          # 1. Compile Android resources
+          "$BT_DIR/aapt2" compile --dir android-app/res -o "$OUT/res.zip"
+
+          # 2. Link resources & generate R.java + base APK
+          "$BT_DIR/aapt2" link \
+            -I "$PL_JAR" \
+            --manifest android-app/AndroidManifest.xml \
+            --java "$OUT/gen" \
+            --auto-add-overlay \
+            -o "$OUT/unsigned.apk" \
+            "$OUT/res.zip"
+
+          # 3. Compile Java sources
+          find android-app/src "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
+          javac --release 11 -encoding UTF-8 -classpath "$PL_JAR" -d "$OUT/classes" @"$OUT/sources.txt"
+
+          # 4. Convert class files to DEX
+          find "$OUT/classes" -name "*.class" -print0 | xargs -0 "$BT_DIR/d8" --min-api 24 --lib "$PL_JAR" --output "$OUT/dex"
+
+          # 5. Package classes.dex into APK
+          cp "$OUT/dex/classes.dex" "$OUT/classes.dex"
+          (cd "$OUT" && zip -u -9 unsigned.apk classes.dex)
+
+          # 6. Zipalign
+          "$BT_DIR/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
+
+          # 7. Sign with persistent keystore (required for in-app hot-update overwrite!)
+          KS_PATH="$OUT/release.p12"
+          KS_PASS="${KEYSTORE_PASS:-quickdrop2026}"
+          KS_ALIAS="${KEY_ALIAS:-quickdrop}"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KS_PATH"
+          else
+            echo "WARNING: Using ephemeral signing key (set QUICKDROP_KEYSTORE_B64 for consistent hot-update signing)"
+            keytool -genkeypair -v -keystore "$KS_PATH" -storetype PKCS12 -storepass "$KS_PASS" \
+              -alias "$KS_ALIAS" -keypass "$KS_PASS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=QuickDrop,OU=Personal,O=YuchenHub,L=LA,ST=CA,C=US"
+          fi
+
+          "$BT_DIR/apksigner" sign \
+            --ks "$KS_PATH" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$KS_ALIAS" \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$KS_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out QuickDrop-android.apk \
+            "$OUT/aligned.apk"
+
+          "$BT_DIR/apksigner" verify --verbose QuickDrop-android.apk
+
+          # 8. Generate version.json for VPS hot-update endpoint
+          SHA=$(sha256sum QuickDrop-android.apk | awk '{print $1}')
+          SIZE=$(stat -c%s QuickDrop-android.apk)
+          python3 - << PYEOF
+          import json
+          meta = {
+              "version_code": int("${{ steps.ver.outputs.VERSION_CODE }}"),
+              "version_name": "${{ steps.ver.outputs.VERSION_NAME }}",
+              "notes": """${{ steps.ver.outputs.RELEASE_NOTES }}""",
+              "sha256": "$SHA",
+              "apk_size": int("$SIZE")
+          }
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(meta, f, ensure_ascii=False, indent=2)
+          print(json.dumps(meta, ensure_ascii=False, indent=2))
+          PYEOF
+
+      - name: Upload APK & version.json Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickDrop-android-apk
+          path: |
+            QuickDrop-android.apk
+            version.json
+          retention-days: 1

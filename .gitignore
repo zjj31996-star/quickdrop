@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+.env
+*.local.*
+*.jks
+*.p12
+*.apk
+build_out/
+version.json
+android-app/icon_preview.png
+.DS_Store

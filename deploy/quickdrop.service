@@ -1,0 +1,20 @@
+[Unit]
+Description=QuickDrop Cross-Network File & Text Relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/quickdrop
+EnvironmentFile=/opt/quickdrop/.env
+Environment=TZ=Asia/Shanghai
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/quickdrop/.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 18900 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1 --ws-ping-interval 30 --ws-ping-timeout 30
+Restart=always
+RestartSec=3
+MemoryMax=120M
+CPUQuota=50%
+OOMScoreAdjust=500
+
+[Install]
+WantedBy=multi-user.target
