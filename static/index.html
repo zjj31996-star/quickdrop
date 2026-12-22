@@ -8,7 +8,7 @@
   <title>QuickDrop 跨网互传</title>
   <link rel="icon" type="image/svg+xml" href="./static/icon.svg" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./static/style.css?v=5" />
+  <link rel="stylesheet" href="./static/style.css?v=6" />
 </head>
 <body>
   <!-- Pairing Screen -->
@@ -96,9 +96,7 @@
     <main id="feed" class="feed">
       <div id="empty-state" class="empty-state">
         <div class="empty-icon">⇅</div>
-        <h3 id="empty-title">随时跨网互传</h3>
-        <p id="empty-desc">支持按 <strong>文字 / 图片视频 / 文件</strong> 分类发送与查看<br/>电脑端可随时拖拽文件或 <strong>Ctrl+V</strong> 直接粘贴文字/截图</p>
-        <p class="empty-sub">单设备即可随时发送到云端，其他端延后上线自动同步 · 单文件 ≤ 200 MB · 暂存 72 小时</p>
+        <h3 id="empty-title">暂无内容</h3>
       </div>
       <div id="feed-list" class="feed-list"></div>
     </main>
@@ -113,7 +111,7 @@
 
       <!-- Mode 1: Text Input -->
       <div id="input-panel-text" class="composer">
-        <textarea id="text-input" rows="1" placeholder="输入文字或链接（PC 端 Enter 发送 / Shift+Enter 换行，全局 Ctrl+V 粘贴截图）"></textarea>
+        <textarea id="text-input" rows="1" placeholder="输入文字或链接"></textarea>
         <button id="btn-send" class="btn btn-primary send-btn" type="button">发送</button>
       </div>
 
@@ -124,7 +122,6 @@
           <button id="btn-pick-video" class="btn btn-primary picker-btn btn-media-video" type="button">🎬 选择视频</button>
           <button id="btn-pick-media" class="btn btn-ghost picker-btn desktop-only" type="button">➕ 图片/视频混合多选</button>
         </div>
-        <div class="picker-hint">支持相册多选、视频在线预览、全屏拖拽或直接 Ctrl+V 粘贴截图（单文件 ≤ 200 MB）</div>
       </div>
 
       <!-- Mode 3: General File Input -->
@@ -132,7 +129,6 @@
         <div class="picker-row">
           <button id="btn-pick-file" class="btn btn-primary picker-btn" type="button">📁 选择本地文件（支持多选）</button>
         </div>
-        <div class="picker-hint">支持 PDF / Word / PPT / ZIP / APK 等任意文件，4 MB 分片弱网自动重试（单文件 ≤ 200 MB）</div>
       </div>
 
       <input id="input-image" type="file" accept="image/*" multiple hidden />
@@ -222,6 +218,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="./static/app.js?v=5"></script>
+  <script src="./static/app.js?v=6"></script>
 </body>
 </html>

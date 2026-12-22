@@ -482,14 +482,12 @@
     emptyEl.classList.toggle('hidden', visible > 0);
     if (visible === 0) {
       const labels = {
-        all: ['随时跨网互传', '支持按 文字 / 图片视频 / 文件 分类发送与查看；电脑端支持拖拽或 Ctrl+V 粘贴截图'],
-        text: ['暂无文字记录', '在下方切到「📝 发文字」输入文本或链接发送'],
-        media: ['暂无图片或视频', '在下方切到「🖼️ 发图片/视频」选择相册内容，或直接 Ctrl+V 粘贴截图'],
-        file: ['暂无文件记录', '在下方切到「📁 发文件」选择文档/压缩包/APK，或直接拖进窗口'],
+        all: '暂无内容',
+        text: '暂无文字',
+        media: '暂无图片或视频',
+        file: '暂无文件',
       };
-      const [title, desc] = labels[state.activeFilter] || labels.all;
-      $('empty-title').textContent = title;
-      $('empty-desc').textContent = desc;
+      $('empty-title').textContent = labels[state.activeFilter] || labels.all;
     }
   }
 
